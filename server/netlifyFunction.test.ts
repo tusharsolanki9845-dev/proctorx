@@ -24,6 +24,8 @@ describe("Netlify API Function", () => {
     );
 
     expect(response.statusCode).toBe(200);
+    expect(response.headers?.["x-content-type-options"]).toBe("nosniff");
+    expect(Number(response.headers?.["x-ratelimit-remaining"])).toBeGreaterThanOrEqual(0);
     expect(response.body).toContain('"ok":true');
     expect(response.body).toMatch(/"firebaseAdminConfigured":(?:true|false)/);
   });

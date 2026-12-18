@@ -102,6 +102,26 @@ export default function AdminWorkspace() {
       <div className="hud-panel p-5"><ShieldAlert className="h-5 w-5 text-pink-300" /><p className="mt-4 font-display text-3xl font-bold text-pink-200">{flaggedCount}</p><p className="mt-1 text-xs text-muted-foreground">Flagged integrity reviews</p></div>
     </div>
 
+    {resultList.length > 0 && (() => {
+      const clearCount = resultList.filter(r => r.integrityRiskScore === 0).length;
+      const modCount = resultList.filter(r => r.integrityRiskScore > 0 && r.integrityRiskScore < 30).length;
+      const highCount = resultList.filter(r => r.integrityRiskScore >= 30).length;
+      const total = Math.max(1, resultList.length);
+      return (
+        <div className="hud-panel mt-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="tech-label">Integrity risk distribution</span>
+            <span className="text-muted-foreground">Clear {clearCount} · Moderate {modCount} · Elevated {highCount}</span>
+          </div>
+          <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-black/40">
+            <div style={{ width: `${(clearCount / total) * 100}%` }} className="bg-emerald-400" title={`Clear: ${clearCount}`} />
+            <div style={{ width: `${(modCount / total) * 100}%` }} className="bg-amber-400" title={`Moderate (1-29): ${modCount}`} />
+            <div style={{ width: `${(highCount / total) * 100}%` }} className="bg-pink-500" title={`Elevated (30+): ${highCount}`} />
+          </div>
+        </div>
+      );
+    })()}
+
     {showForm && <section className="hud-panel mt-8 p-5 sm:p-7"><div className="flex items-start justify-between gap-4"><div><p className="tech-label">{editingExamId ? "Assessment editor" : "Exam builder"}</p><h2 className="mt-1 font-display text-xl font-semibold">{editingExamId ? "Manage assessment content and settings" : "Create a timed MCQ assessment"}</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Question and configuration edits are locked automatically once candidates have recorded attempts.</p></div><ShieldAlert className="h-5 w-5 text-pink-300" /></div>
       {editingExamId && selectedExam.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading current assessment settings…</p> : <>
         <div className="mt-6 grid gap-4 md:grid-cols-2"><Input value={title} onChange={event => setTitle(event.target.value)} placeholder="Assessment title" className="border-cyan-200/20 bg-black/20" /><Input type="number" min="1" value={minutes} onChange={event => setMinutes(event.target.value)} placeholder="Duration (minutes)" className="border-cyan-200/20 bg-black/20" /><Textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Brief candidate-facing instructions" className="min-h-24 border-cyan-200/20 bg-black/20 md:col-span-2" /><label className="grid gap-1 text-xs text-muted-foreground">Assessment state<select value={status} onChange={event => setStatus(event.target.value as ExamStatus)} className="h-10 border border-cyan-200/20 bg-black/20 px-3 text-sm text-foreground"><option value="draft">Draft</option><option value="live">Live now</option><option value="scheduled">Scheduled</option><option value="closed">Closed</option><option value="archived">Archived</option></select></label><label className="grid gap-1 text-xs text-muted-foreground">Maximum attempts<Input type="number" min="1" max="10" value={maxAttempts} onChange={event => setMaxAttempts(event.target.value)} className="border-cyan-200/20 bg-black/20" /></label><label className="grid gap-1 text-xs text-muted-foreground">Start time (optional)<Input type="datetime-local" value={startsAt} onChange={event => setStartsAt(event.target.value)} className="border-cyan-200/20 bg-black/20" /></label><label className="grid gap-1 text-xs text-muted-foreground">End time (optional)<Input type="datetime-local" value={endsAt} onChange={event => setEndsAt(event.target.value)} className="border-cyan-200/20 bg-black/20" /></label></div>

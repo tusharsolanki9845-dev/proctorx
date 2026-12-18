@@ -18,6 +18,16 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          icons: ["lucide-react"],
+          motion: ["framer-motion"],
+          pdf: ["jspdf"],
+          vision: ["@mediapipe/tasks-vision"],
+        },
+      },
+    },
   },
   server: {
     host: true,

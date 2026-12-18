@@ -54,15 +54,35 @@ export default function ExamConsole() {
   useEffect(() => {
     if (exam?.status && exam.status !== "in_progress") setLocation(`/result/${attemptId}`);
   }, [attemptId, exam?.status, setLocation]);
+  const question = data?.questions[currentIndex];
+  const existingAnswer = question ? data?.answers.find(answer => answer.questionId === question.id) : undefined;
+  const currentAnswer = question ? (answers[question.id] ?? existingAnswer?.selectedOption ?? null) : null;
+  const currentReview = question ? (review[question.id] ?? Boolean(existingAnswer?.markedForReview)) : false;
+  const toggleReview = useCallback(() => {
+    if (!question) return;
+    const next = !currentReview;
+    setReview(values => ({ ...values, [question.id]: next }));
+    saveAnswer.mutate({ attemptId, questionId: question.id, selectedOption: currentAnswer as "A" | "B" | "C" | "D" | null, markedForReview: next });
+  }, [attemptId, currentAnswer, currentReview, question, saveAnswer]);
+  useEffect(() => {
+    if (!data?.questions.length) return;
+    const total = data.questions.length;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      if (event.key === "ArrowLeft") setCurrentIndex(idx => Math.max(0, idx - 1));
+      else if (event.key === "ArrowRight") setCurrentIndex(idx => Math.min(total - 1, idx + 1));
+      else if (event.key.toLowerCase() === "m") toggleReview();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [data?.questions.length, toggleReview]);
   if (attemptQuery.isLoading) return <div className="grid min-h-screen place-items-center tech-label">Loading protected exam session…</div>;
   if (!data || !exam) return <div className="grid min-h-screen place-items-center p-6"><div className="hud-panel max-w-lg p-8 text-center"><h1 className="font-display text-2xl font-bold">Attempt unavailable</h1><p className="mt-3 text-sm text-muted-foreground">The attempt could not be found or you do not have access to it.</p><Button onClick={() => setLocation("/dashboard")} className="mt-6 bg-cyan-300 text-slate-950 hover:bg-cyan-200">Return to dashboard</Button></div></div>;
   if (exam.status !== "in_progress") return <div className="grid min-h-screen place-items-center tech-label">Opening submission record…</div>;
-  const question = data.questions[currentIndex];
   if (!question) return <div className="grid min-h-screen place-items-center p-6"><div className="hud-panel max-w-lg p-8 text-center"><h1 className="font-display text-2xl font-bold">No questions available</h1><p className="mt-3 text-sm text-muted-foreground">This assessment does not contain any published questions yet.</p><Button onClick={() => setLocation("/dashboard")} className="mt-6 bg-cyan-300 text-slate-950 hover:bg-cyan-200">Return to dashboard</Button></div></div>;
-  const currentAnswer = answers[question.id] ?? data.answers.find(answer => answer.questionId === question.id)?.selectedOption ?? null;
-  const currentReview = review[question.id] ?? Boolean(data.answers.find(answer => answer.questionId === question.id)?.markedForReview);
   const answerQuestion = (choice: string) => { const next = currentAnswer === choice ? null : choice; setAnswers(values => ({ ...values, [question.id]: next })); saveAnswer.mutate({ attemptId, questionId: question.id, selectedOption: next as "A" | "B" | "C" | "D" | null, markedForReview: currentReview }, { onError: error => toast.error(error.message) }); };
-  const toggleReview = () => { const next = !currentReview; setReview(values => ({ ...values, [question.id]: next })); saveAnswer.mutate({ attemptId, questionId: question.id, selectedOption: currentAnswer as "A" | "B" | "C" | "D" | null, markedForReview: next }); };
   const startSession = async () => { focusLossPolicy.current = { armed: false, reported: false }; const monitoringStarted = await proctoring.start(); if (!monitoringStarted) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); } catch { toast.message("Fullscreen could not be enabled. Strict focus submission stays inactive until device setup succeeds."); return; } window.setTimeout(() => { const armed = armFocusLossPolicyIfReady(focusLossPolicy.current, { strictFocusPolicyEnabled: config.immediateSubmitOnFocusLoss, deviceCheckSucceeded: monitoringStarted, fullscreenActive: Boolean(document.fullscreenElement), pageVisible: !document.hidden }); if (!armed && config.immediateSubmitOnFocusLoss) toast.message("Strict focus submission is inactive until the exam is fullscreen and in the foreground."); if (config.audioMonitoringEnabled && !audio.activateMonitoring()) toast.message("Microphone monitoring remains inactive until you complete the optional microphone check."); }, 750); };
   return <div className="min-h-screen bg-[#05060b]"><header className="border-b border-cyan-200/15 bg-[#080916]/95"><div className="container flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="tech-label">Protected assessment</p><h1 className="font-display text-lg font-semibold">{exam.title}</h1></div><div className="flex items-center gap-3"><div className={`border px-3 py-2 font-display text-lg ${remainingSeconds !== null && remainingSeconds < 300 ? "border-pink-400/55 bg-pink-400/10 text-pink-200" : "border-cyan-300/35 bg-cyan-300/5 text-cyan-100"}`}><Clock3 className="mr-2 inline h-4 w-4" />{remainingSeconds === null ? "--:--" : asTime(remainingSeconds)}</div><Button disabled={submit.isPending} onClick={() => setConfirmSubmitOpen(true)} className="bg-pink-400 text-slate-950 hover:bg-pink-300"><Send className="mr-1 h-4 w-4" />Submit</Button></div></div></header>
   {confirmSubmitOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm exam submission"><div className="hud-panel w-full max-w-md p-6"><p className="tech-label text-pink-300">Final confirmation</p><h2 className="mt-2 font-display text-xl font-semibold">Submit this assessment now?</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">You cannot edit answers after submission. Unanswered questions will be scored as blank.</p><div className="mt-6 flex justify-end gap-3"><Button variant="outline" onClick={() => setConfirmSubmitOpen(false)} className="border-cyan-200/25 bg-transparent text-cyan-100">Continue exam</Button><Button disabled={submit.isPending} onClick={() => submit.mutate({ attemptId, reason: "manual" })} className="bg-pink-400 text-slate-950 hover:bg-pink-300">{submit.isPending ? "Submitting…" : "Confirm submit"}</Button></div></div></div>}
