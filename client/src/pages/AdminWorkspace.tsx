@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { Download, LockKeyhole, Pencil, Plus, ShieldAlert } from "lucide-react";
+import { ClipboardCheck, Download, FileCheck2, LockKeyhole, Pencil, Plus, Search, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -38,6 +38,9 @@ export default function AdminWorkspace() {
   const [releaseResultsImmediately, setReleaseResultsImmediately] = useState(true);
   const [config, setConfig] = useState(defaultConfig);
   const [questions, setQuestions] = useState<QuestionDraft[]>([blankQuestion]);
+  const [examSearch, setExamSearch] = useState("");
+  const [examStatusFilter, setExamStatusFilter] = useState<"all" | ExamStatus>("all");
+  const [attemptSearch, setAttemptSearch] = useState("");
 
   const resetForm = () => {
     setEditingExamId(null); setTitle(""); setDescription(""); setMinutes("30"); setStatus("draft"); setStartsAt(""); setEndsAt(""); setMaxAttempts("1");
@@ -65,10 +68,39 @@ export default function AdminWorkspace() {
   const openEdit = (examId: number) => { setEditingExamId(examId); setShowForm(true); };
   const exportCsv = () => { const rows = results.data ?? []; const header = ["Attempt ID", "Exam", "Student", "Email", "Score", "Maximum score", "Status", "Submission reason", "Integrity score", "Submitted at"]; const content = [header, ...rows.map(row => [row.attemptId, row.examTitle, row.studentName ?? "", row.studentEmail ?? "", row.score ?? "", row.maxScore ?? "", row.status, row.submissionReason ?? "", row.integrityRiskScore, row.submittedAt?.toISOString?.() ?? ""])].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n"); const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "proctorx-results.csv"; anchor.click(); URL.revokeObjectURL(url); };
 
+  const examList = exams.data ?? [];
+  const resultList = results.data ?? [];
+  const liveCount = examList.filter(e => e.status === "live").length;
+  const flaggedCount = resultList.filter(r => r.integrityRiskScore > 0 || r.submissionReason === "integrity_threshold").length;
+
+  const filteredExams = useMemo(() => {
+    const q = examSearch.trim().toLowerCase();
+    return examList.filter(exam => {
+      if (examStatusFilter !== "all" && exam.status !== examStatusFilter) return false;
+      if (!q) return true;
+      return `${exam.title} ${exam.description ?? ""} ${exam.status}`.toLowerCase().includes(q);
+    });
+  }, [examList, examSearch, examStatusFilter]);
+
+  const filteredResults = useMemo(() => {
+    const q = attemptSearch.trim().toLowerCase();
+    return resultList.filter(row => {
+      if (!q) return true;
+      return `${row.examTitle} ${row.studentName ?? ""} ${row.studentEmail ?? ""} ${row.submissionReason ?? ""}`.toLowerCase().includes(q);
+    });
+  }, [resultList, attemptSearch]);
+
   if (!isAdmin) return <DashboardLayout><div className="grid min-h-[70vh] place-items-center"><div className="hud-panel max-w-lg p-8 text-center"><LockKeyhole className="mx-auto h-9 w-9 text-pink-300" /><p className="tech-label mt-5">Restricted terminal</p><h1 className="mt-2 font-display text-3xl font-bold">Administrator access required</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">This workspace is restricted to the project owner or accounts promoted to the administrator role.</p><Button onClick={() => setLocation("/dashboard")} className="mt-7 bg-cyan-300 text-slate-950 hover:bg-cyan-200">Go to candidate workspace</Button></div></div></DashboardLayout>;
 
   return <DashboardLayout>
     <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end"><div><p className="tech-label">Administrator / command center</p><h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Assessment control plane</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Create timed assessments, control their integrity settings, review end-to-end records, and export authorized outcomes.</p></div><Button onClick={showForm ? () => { setShowForm(false); resetForm(); } : openNew} className="neon-button bg-pink-400 text-slate-950 hover:bg-pink-300"><Plus className="mr-1 h-4 w-4" />{showForm ? "Close editor" : "New assessment"}</Button></div>
+
+    <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="hud-panel p-5"><ClipboardCheck className="h-5 w-5 text-cyan-300" /><p className="mt-4 font-display text-3xl font-bold text-cyan-100">{examList.length}</p><p className="mt-1 text-xs text-muted-foreground">Total assessments</p></div>
+      <div className="hud-panel p-5"><FileCheck2 className="h-5 w-5 text-cyan-300" /><p className="mt-4 font-display text-3xl font-bold text-cyan-100">{liveCount}</p><p className="mt-1 text-xs text-muted-foreground">Live right now</p></div>
+      <div className="hud-panel p-5"><Download className="h-5 w-5 text-pink-300" /><p className="mt-4 font-display text-3xl font-bold text-cyan-100">{resultList.length}</p><p className="mt-1 text-xs text-muted-foreground">Recorded attempts</p></div>
+      <div className="hud-panel p-5"><ShieldAlert className="h-5 w-5 text-pink-300" /><p className="mt-4 font-display text-3xl font-bold text-pink-200">{flaggedCount}</p><p className="mt-1 text-xs text-muted-foreground">Flagged integrity reviews</p></div>
+    </div>
 
     {showForm && <section className="hud-panel mt-8 p-5 sm:p-7"><div className="flex items-start justify-between gap-4"><div><p className="tech-label">{editingExamId ? "Assessment editor" : "Exam builder"}</p><h2 className="mt-1 font-display text-xl font-semibold">{editingExamId ? "Manage assessment content and settings" : "Create a timed MCQ assessment"}</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Question and configuration edits are locked automatically once candidates have recorded attempts.</p></div><ShieldAlert className="h-5 w-5 text-pink-300" /></div>
       {editingExamId && selectedExam.isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading current assessment settings…</p> : <>
@@ -80,9 +112,9 @@ export default function AdminWorkspace() {
       </>}
     </section>}
 
-    <section className="hud-panel mt-8 p-5 sm:p-7"><div className="flex items-center justify-between"><div><p className="tech-label">Registry</p><h2 className="mt-1 font-display text-xl font-semibold">Assessment inventory</h2></div><span className="tech-label text-[0.55rem]">{exams.data?.length ?? 0} records</span></div><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="border-b border-cyan-200/15 text-xs text-muted-foreground"><tr><th className="pb-3">Title</th><th className="pb-3">Schedule</th><th className="pb-3">Duration</th><th className="pb-3">State</th><th className="pb-3" /></tr></thead><tbody>{exams.data?.length ? exams.data.map(exam => <tr key={exam.id} className="border-b border-cyan-200/10"><td className="py-4"><p className="font-medium">{exam.title}</p><p className="mt-1 max-w-md truncate text-xs text-muted-foreground">{exam.description ?? "No candidate guidance added."}</p></td><td className="py-4 text-muted-foreground">{formatDate(exam.startsAt)}</td><td className="py-4">{Math.round(exam.durationSeconds / 60)}m</td><td className="py-4"><span className="border border-cyan-200/20 bg-cyan-300/5 px-2 py-1 text-xs text-cyan-100">{exam.status}</span></td><td className="py-4 text-right"><Button size="sm" variant="ghost" onClick={() => openEdit(exam.id)} className="text-pink-300 hover:text-pink-200"><Pencil className="mr-1 h-3.5 w-3.5" />Manage</Button></td></tr>) : <tr><td colSpan={5} className="py-9 text-center text-muted-foreground">Create your first draft assessment to populate the registry.</td></tr>}</tbody></table></div></section>
+    <section className="hud-panel mt-8 p-5 sm:p-7"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><p className="tech-label">Registry</p><h2 className="mt-1 font-display text-xl font-semibold">Assessment inventory</h2></div><div className="flex flex-wrap items-center gap-2"><div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" /><Input value={examSearch} onChange={e => setExamSearch(e.target.value)} placeholder="Search exams…" className="h-8 w-44 border-cyan-200/20 bg-black/25 pl-8 text-xs" /></div>{(["all", "live", "draft", "scheduled", "closed"] as const).map(st => <button key={st} type="button" onClick={() => setExamStatusFilter(st)} className={`border px-2.5 py-1 text-xs ${examStatusFilter === st ? "border-cyan-300/60 bg-cyan-300/15 text-cyan-100" : "border-cyan-200/15 text-muted-foreground"}`}>{st}</button>)}</div></div><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="border-b border-cyan-200/15 text-xs text-muted-foreground"><tr><th className="pb-3">Title</th><th className="pb-3">Schedule</th><th className="pb-3">Duration</th><th className="pb-3">State</th><th className="pb-3" /></tr></thead><tbody>{filteredExams.length ? filteredExams.map(exam => <tr key={exam.id} className="border-b border-cyan-200/10"><td className="py-4"><p className="font-medium">{exam.title}</p><p className="mt-1 max-w-md truncate text-xs text-muted-foreground">{exam.description ?? "No candidate guidance added."}</p></td><td className="py-4 text-muted-foreground">{formatDate(exam.startsAt)}</td><td className="py-4">{Math.round(exam.durationSeconds / 60)}m</td><td className="py-4"><span className="border border-cyan-200/20 bg-cyan-300/5 px-2 py-1 text-xs text-cyan-100">{exam.status}</span></td><td className="py-4 text-right"><Button size="sm" variant="ghost" onClick={() => openEdit(exam.id)} className="text-pink-300 hover:text-pink-200"><Pencil className="mr-1 h-3.5 w-3.5" />Manage</Button></td></tr>) : <tr><td colSpan={5} className="py-9 text-center text-muted-foreground">No assessments match your current filter.</td></tr>}</tbody></table></div></section>
 
-    <section className="hud-panel mt-6 p-5 sm:p-7"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="tech-label">Results archive</p><h2 className="mt-1 font-display text-xl font-semibold">Attempt oversight</h2><p className="mt-2 text-sm text-muted-foreground">Download authorized result summaries or open an attempt review timeline.</p></div><Button disabled={!results.data?.length} onClick={exportCsv} variant="outline" className="border-cyan-200/25 bg-cyan-300/5 text-cyan-100 hover:bg-cyan-300/10"><Download className="mr-1 h-4 w-4" />Download CSV</Button></div><div className="mt-5 divide-y divide-cyan-200/10">{results.data?.length ? results.data.slice(0, 8).map(row => <div key={row.attemptId} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{row.examTitle}</p><p className="mt-1 text-xs text-muted-foreground">{row.studentName ?? row.studentEmail ?? "Candidate"} · Score {row.score ?? "—"}/{row.maxScore ?? "—"}</p></div><Button size="sm" onClick={() => setLocation(`/admin/attempt/${row.attemptId}`)} className="bg-pink-400/15 text-pink-200 hover:bg-pink-400/25">Review attempt</Button></div>) : <p className="py-8 text-sm text-muted-foreground">No submitted attempts are ready for review.</p>}</div></section>
+    <section className="hud-panel mt-6 p-5 sm:p-7"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="tech-label">Results archive</p><h2 className="mt-1 font-display text-xl font-semibold">Attempt oversight</h2><p className="mt-2 text-sm text-muted-foreground">Download authorized result summaries or open an attempt review timeline.</p></div><div className="flex flex-wrap items-center gap-2"><div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" /><Input value={attemptSearch} onChange={e => setAttemptSearch(e.target.value)} placeholder="Filter candidate or exam…" className="h-9 w-48 border-cyan-200/20 bg-black/25 pl-8 text-xs" /></div><Button disabled={!results.data?.length} onClick={exportCsv} variant="outline" className="border-cyan-200/25 bg-cyan-300/5 text-cyan-100 hover:bg-cyan-300/10"><Download className="mr-1 h-4 w-4" />Download CSV</Button></div></div><div className="mt-5 divide-y divide-cyan-200/10">{filteredResults.length ? filteredResults.slice(0, 10).map(row => <div key={row.attemptId} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{row.examTitle}</p><p className="mt-1 text-xs text-muted-foreground">{row.studentName ?? row.studentEmail ?? "Candidate"} · Score {row.score ?? "—"}/{row.maxScore ?? "—"} · Risk {row.integrityRiskScore}</p></div><Button size="sm" onClick={() => setLocation(`/admin/attempt/${row.attemptId}`)} className="bg-pink-400/15 text-pink-200 hover:bg-pink-400/25">Review attempt</Button></div>) : <p className="py-8 text-sm text-muted-foreground">No attempts match your filter.</p>}</div></section>
   </DashboardLayout>;
 }
 

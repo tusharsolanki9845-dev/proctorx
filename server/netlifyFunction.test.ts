@@ -27,4 +27,26 @@ describe("Netlify API Function", () => {
     expect(response.body).toContain('"ok":true');
     expect(response.body).toMatch(/"firebaseAdminConfigured":(?:true|false)/);
   });
+
+  it("serves GET /api/health with live persistence status", async () => {
+    const response = await handler(
+      {
+        httpMethod: "GET",
+        path: "/.netlify/functions/api/api/health",
+        headers: { host: "proctorx.netlify.app" },
+        multiValueHeaders: {},
+        queryStringParameters: {},
+        multiValueQueryStringParameters: {},
+        requestContext: {},
+        resource: "/.netlify/functions/api/api/*",
+        body: null,
+        isBase64Encoded: false,
+      } as never,
+      {} as never
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('"service":"proctorx"');
+    expect(response.body).toContain('"ok":true');
+  });
 });
