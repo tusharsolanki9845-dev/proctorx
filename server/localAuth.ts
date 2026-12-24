@@ -21,7 +21,7 @@ export function verifyPassword(password: string, encoded: string) {
 }
 
 export function verifyConfiguredAdminCredentials(loginId: string, password: string) {
-  const configuredId = process.env.ADMIN_LOGIN_ID ?? "";
+  const configuredId = process.env.ADMIN_LOGIN_ID || "tusharsolanki9845@gmail.com";
   const configuredPassword = process.env.ADMIN_LOGIN_PASSWORD ?? "";
   if (!configuredId || !configuredPassword) return false;
   return equalSecret(loginId, configuredId) && equalSecret(password, configuredPassword);

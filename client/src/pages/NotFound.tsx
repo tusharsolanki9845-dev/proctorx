@@ -11,24 +11,25 @@ export default function NotFound() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-      <Card className="w-full max-w-lg mx-4 shadow-lg border-0 bg-white/80 backdrop-blur-sm">
+    <div className="grid-backdrop min-h-screen w-full flex items-center justify-center bg-[#05060b] p-5 text-slate-100">
+      <Card className="hud-panel w-full max-w-lg mx-4 border border-cyan-200/20 bg-slate-950/90 text-slate-100 shadow-2xl">
         <CardContent className="pt-8 pb-8 text-center">
           <div className="flex justify-center mb-6">
             <div className="relative">
-              <div className="absolute inset-0 bg-red-100 rounded-full animate-pulse" />
-              <AlertCircle className="relative h-16 w-16 text-red-500" />
+              <div className="absolute inset-0 bg-pink-500/20 rounded-full animate-pulse" />
+              <AlertCircle className="relative h-16 w-16 text-pink-400" />
             </div>
           </div>
 
-          <h1 className="text-4xl font-bold text-slate-900 mb-2">404</h1>
+          <p className="tech-label mb-2">Route status // 404</p>
+          <h1 className="font-display text-4xl font-bold text-white mb-2">404</h1>
 
-          <h2 className="text-xl font-semibold text-slate-700 mb-4">
+          <h2 className="text-xl font-semibold text-cyan-200 mb-4">
             Page Not Found
           </h2>
 
-          <p className="text-slate-600 mb-8 leading-relaxed">
-            Sorry, the page you are looking for doesn't exist.
+          <p className="text-slate-300 mb-8 leading-relaxed">
+            Sorry, the page you are looking for doesn&apos;t exist.
             <br />
             It may have been moved or deleted.
           </p>
@@ -39,7 +40,7 @@ export default function NotFound() {
           >
             <Button
               onClick={handleGoHome}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
+              className="bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-semibold px-6 py-2.5 transition-all duration-200"
             >
               <Home className="w-4 h-4 mr-2" />
               Go Home
